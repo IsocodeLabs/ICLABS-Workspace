@@ -47,8 +47,10 @@ export function createAuth(config: AuthConfig) {
       },
     },
     session: {
-      // 7-day sliding idle timeout.
-      expiresIn: 7 * DAY,
+      // 30 days, the absolute limit in the TDD. The cookie's own expiry is set at sign-in and
+      // can't be pushed forward from a page render, so with 7 days everyone who signed in when
+      // the task opened was logged out on the deadline day, mid-upload (HTTP 401).
+      expiresIn: 30 * DAY,
       updateAge: DAY,
     },
     emailAndPassword: {

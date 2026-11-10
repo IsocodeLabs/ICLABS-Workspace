@@ -43,13 +43,13 @@ export async function POST(req: NextRequest) {
       503,
     );
   const session = await getSession();
-  if (!session || session.user.kind !== "candidate")
-    return fail("You've been signed out. Sign in again, then upload the file.", 401);
+  const signedOut =
+    "Your sign-in has ended. Open workspace.isocodelabs.com/login in a new tab and sign in (use Forgot your password? if you need to), then come back here and upload the file again.";
+  if (!session || session.user.kind !== "candidate") return fail(signedOut, 401);
   if (session.user.mustChangePassword)
     return fail("Set your new password first, then upload the file.", 403);
   const actor = await loadActor(db(), session.user.id);
-  if (actor?.kind !== "candidate" || !actor.active)
-    return fail("You've been signed out. Sign in again, then upload the file.", 401);
+  if (actor?.kind !== "candidate" || !actor.active) return fail(signedOut, 401);
 
   const parsed = body.safeParse(await req.json().catch(() => null));
   if (!parsed.success) return fail("Choose the file again.", 400);
