@@ -73,10 +73,50 @@ export async function stageScores(
     .select()
     .from(stageProgress)
     .where(eq(stageProgress.applicationId, pinned.app.id));
+  return bestScores(
+    pinned.config,
+    rows,
+    await humanReviewsFor(
+      db,
+      rows.map((r) => r.id),
+    ),
+  );
+}
+
+type ProgressRow = typeof stageProgress.$inferSelect;
+type HumanReview = {
+  scores: (typeof reviews.$inferSelect)["scores"];
+  recommendation: (typeof reviews.$inferSelect)["recommendation"];
+};
+
+/** Human reviews for many stages in one query, grouped by stage progress id. */
+export async function humanReviewsFor(db: Db, progressIds: string[]) {
+  const out = new Map<string, HumanReview[]>();
+  if (progressIds.length === 0) return out;
+  const rows = await db
+    .select({
+      progressId: reviews.stageProgressId,
+      scores: reviews.scores,
+      recommendation: reviews.recommendation,
+    })
+    .from(reviews)
+    .where(and(inArray(reviews.stageProgressId, progressIds), eq(reviews.kind, "human")));
+  for (const { progressId, ...r } of rows) out.set(progressId, [...(out.get(progressId) ?? []), r]);
+  return out;
+}
+
+/** Same rule as stageReviewAggregate: the rubric score where reviewed, otherwise the auto score. */
+export function bestScores(
+  config: PinnedApplication["config"],
+  progress: ProgressRow[],
+  human: Map<string, HumanReview[]>,
+): Record<string, number> {
   const out: Record<string, number> = {};
-  for (const p of rows) {
-    const agg = await stageReviewAggregate(db, pinned, p.id, p.nodeId);
-    const pct = agg?.pct ?? p.autoScorePct;
+  for (const p of progress) {
+    const rubric = config.nodes.find((n) => n.id === p.nodeId)?.rubric;
+    const rows = human.get(p.id) ?? [];
+    const reviewed = rubric && rows.length ? aggregateReviews(rubric, rows).pct : null;
+    const pct = reviewed ?? p.autoScorePct;
     if (pct !== null && pct !== undefined) out[p.nodeId] = pct;
   }
   return out;

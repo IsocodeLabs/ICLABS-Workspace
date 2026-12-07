@@ -1,4 +1,4 @@
-import Link from "next/link";
+﻿import Link from "next/link";
 import { Card, EmptyState, Page, PageHeader } from "@/components/admin";
 import { StatusPill, type Tone } from "@/components/ui";
 import { db } from "@/server/db";
@@ -6,6 +6,8 @@ import { requireTeam } from "@/server/auth/session";
 import { listCandidatesForTeam } from "@/server/candidates/invites";
 import { listRolesWithCycles } from "@/server/hiring/structure";
 import { InvitePanel } from "./invite-panel";
+
+const PAGE = 100;
 
 const statusTone: Record<string, Tone> = {
   active: "neutral",
@@ -32,14 +34,16 @@ function loginState(r: {
 export default async function CandidatesPage({
   searchParams,
 }: {
-  searchParams: Promise<{ q?: string }>;
+  searchParams: Promise<{ q?: string; all?: string }>;
 }) {
   const { actor } = await requireTeam(["admin", "hiring_manager"]);
-  const { q } = await searchParams;
+  const { q, all } = await searchParams;
   const [rows, roles] = await Promise.all([
     listCandidatesForTeam(db(), actor, q),
     listRolesWithCycles(db(), actor),
   ]);
+  // Newest first; the full list is hundreds of rows (0.5 MB), so it loads only when asked for.
+  const shown = q || all ? rows : rows.slice(0, PAGE);
   return (
     <Page>
       <PageHeader
@@ -80,7 +84,7 @@ export default async function CandidatesPage({
           className="w-full rounded-xl border border-border bg-surface px-3 py-2"
         />
       </form>
-      {rows.length === 0 ? (
+      {shown.length === 0 ? (
         <EmptyState
           title="No candidates yet"
           body="Invited candidates appear here with their login and process status."
@@ -98,7 +102,7 @@ export default async function CandidatesPage({
               </tr>
             </thead>
             <tbody className="divide-y divide-border">
-              {rows.map((r) => {
+              {shown.map((r) => {
                 const login = loginState(r);
                 return (
                   <tr key={r.applicationId}>
@@ -135,6 +139,15 @@ export default async function CandidatesPage({
             </tbody>
           </table>
         </Card>
+      )}
+      {shown.length < rows.length && (
+        <p className="mt-3 text-sm text-muted">
+          Showing the newest {shown.length} of {rows.length}. Search above to find anyone, or{" "}
+          <Link href="/team/candidates?all=1" className="font-semibold text-text underline">
+            show all
+          </Link>
+          .
+        </p>
       )}
     </Page>
   );

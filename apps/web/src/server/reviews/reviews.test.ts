@@ -24,7 +24,8 @@ import {
   saveDraft,
 } from "../hiring/structure";
 import { submitForm, submitTask } from "../stages/candidate";
-import { startApplication, type ProgressionDeps } from "../stages/progression";
+import { loadPinned, startApplication, type ProgressionDeps } from "../stages/progression";
+import { compositeFor, stageScores } from "./context";
 import type { AiReviewInput, AiReviewResult, AiReviewer } from "../ai/review";
 import { toSuggestion } from "../ai/review";
 import { assignReviewerManually, assignReviewers } from "./assign";
@@ -431,6 +432,16 @@ describe("decisions", () => {
     await runRulesNow(db, deps, admin, track.wf.id, "task", { dryRun: false });
     expect((await appStatus(apps[1]!)).currentNodeId).toBe("int");
     expect((await appStatus(apps[2]!)).currentNodeId).toBe("task");
+
+    // The pipeline's batched scores match the one-application path, and order the cohort the same.
+    const { cards } = (await getPipeline(db, admin, track.wf.id))!;
+    const composite = (id: string) => cards.find((c) => c.applicationId === id)!.composite;
+    for (const id of apps) {
+      const pinned = await loadPinned(db, id);
+      expect(composite(id)).toBe(compositeFor(pinned.config, await stageScores(db, pinned)));
+    }
+    expect(composite(apps[1]!)!).toBeGreaterThan(composite(apps[2]!)!);
+    expect(composite(apps[2]!)!).toBeGreaterThan(composite(apps[0]!)!);
   });
 });
 

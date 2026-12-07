@@ -32,10 +32,18 @@ import {
   loadPinned,
   rejectApplication,
   unlockNode,
+  versionConfig,
   type PinnedApplication,
   type ProgressionDeps,
 } from "../stages/progression";
-import { buildRuleContext, compositeFor, progressFor, stageScores } from "./context";
+import {
+  bestScores,
+  buildRuleContext,
+  compositeFor,
+  humanReviewsFor,
+  progressFor,
+  stageScores,
+} from "./context";
 
 type TeamActor = Actor & { kind: "team" };
 
@@ -362,31 +370,43 @@ export async function getPipeline(db: Db, actor: TeamActor, workflowId: string) 
     .orderBy(desc(applications.invitedAt));
   if (rows.length === 0) return { cards: [] as PipelineCard[], nodes, track: track.wf };
 
-  const progress = await progressFor(
-    db,
-    rows.map((r) => r.app.id),
-  );
-  const open = await db
-    .select({ applicationId: reviewAssignments.applicationId })
-    .from(reviewAssignments)
-    .where(
-      and(
-        inArray(
-          reviewAssignments.applicationId,
-          rows.map((r) => r.app.id),
+  // A handful of queries for the whole track, not several per candidate.
+  const appIds = rows.map((r) => r.app.id);
+  const versionIds = [...new Set(rows.flatMap((r) => r.app.workflowVersionId ?? []))];
+  const [progress, open, configs] = await Promise.all([
+    progressFor(db, appIds),
+    db
+      .select({ applicationId: reviewAssignments.applicationId })
+      .from(reviewAssignments)
+      .where(
+        and(
+          inArray(reviewAssignments.applicationId, appIds),
+          eq(reviewAssignments.status, "assigned"),
         ),
-        eq(reviewAssignments.status, "assigned"),
       ),
-    );
+    Promise.all(
+      versionIds.map((v) =>
+        versionConfig(db, v)
+          .then((c) => [v, c] as const)
+          .catch(() => null),
+      ),
+    ),
+  ]);
+  const configOf = new Map(configs.filter((c) => c !== null));
+  const human = await humanReviewsFor(
+    db,
+    progress.map((p) => p.id),
+  );
+  const progressOf = new Map<string, typeof progress>();
+  for (const p of progress)
+    progressOf.set(p.applicationId, [...(progressOf.get(p.applicationId) ?? []), p]);
+
   const cards: PipelineCard[] = [];
   for (const r of rows) {
-    const pinned = r.app.workflowVersionId
-      ? await loadPinned(db, r.app.id).catch(() => null)
-      : null;
-    const composite = pinned ? compositeFor(pinned.config, await stageScores(db, pinned)) : null;
-    const current = progress.find(
-      (p) => p.applicationId === r.app.id && p.nodeId === r.app.currentNodeId,
-    );
+    const config = r.app.workflowVersionId ? configOf.get(r.app.workflowVersionId) : undefined;
+    const mine = progressOf.get(r.app.id) ?? [];
+    const composite = config ? compositeFor(config, bestScores(config, mine, human)) : null;
+    const current = mine.find((p) => p.nodeId === r.app.currentNodeId);
     cards.push({
       applicationId: r.app.id,
       candidateId: r.app.candidateId,
