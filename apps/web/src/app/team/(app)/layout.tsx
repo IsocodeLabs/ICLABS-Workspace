@@ -12,13 +12,16 @@ import { navCounts } from "@/server/team-overview";
 export default async function TeamLayout({ children }: { children: ReactNode }) {
   const { actor, session } = await requireTeam();
   const t = await getTranslations("team");
-  const counts = await navCounts(db(), actor);
+  const [counts, unread] = await Promise.all([
+    navCounts(db(), actor),
+    unreadCount(db(), session.user.id),
+  ]);
   return (
     <div className="flex min-h-dvh flex-col">
       <TopBar
         subtitle={t(`roles.${actor.role}`)}
         notificationsHref="/team/notifications"
-        unread={await unreadCount(db(), session.user.id)}
+        unread={unread}
         extra={<QuickJump entries={navEntriesFor(actor.role)} />}
       />
       <div className="flex flex-1">

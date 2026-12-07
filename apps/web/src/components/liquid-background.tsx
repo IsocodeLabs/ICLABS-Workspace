@@ -1,4 +1,4 @@
-"use client";
+﻿"use client";
 
 import { useEffect, useRef } from "react";
 
@@ -6,11 +6,9 @@ import { useEffect, useRef } from "react";
  * Black liquid drifting on white, drawn by a tiny fragment shader (one full-screen triangle).
  * - Shapes are metaballs that stretch, squash and pinch off, warped by noise, so they read as
  *   liquid rather than circles. Lit with a soft specular highlight and a thin rim.
- * - Cheap by design: rendered at reduced resolution and capped at 30fps; the browser upscales.
- * - Adaptive: if frames run slow it drops resolution/fps, then freezes and switches the glass
- *   to its "lite" (no backdrop blur) mode so the app stays smooth on weak machines.
- * - Pauses when the tab is hidden, holds one still frame for "reduce motion", and falls back to
- *   static CSS gradients without WebGL2.
+ * - Drawn once as a still frame at reduced resolution; the browser upscales.
+ * - Weak machines and "reduce motion" also get the "lite" glass (no backdrop blur).
+ * - Falls back to static CSS gradients without WebGL2.
  */
 
 const VERT = `#version 300 es
@@ -82,12 +80,6 @@ void main() {
   o = vec4(mix(paper, liquid, mask), 1.0);
 }`;
 
-type Quality = { scale: number; fps: number };
-const LEVELS: Quality[] = [
-  { scale: 0.5, fps: 30 },
-  { scale: 0.36, fps: 24 },
-  { scale: 0.26, fps: 18 },
-];
 
 export function LiquidBackground() {
   const ref = useRef<HTMLCanvasElement>(null);
@@ -143,17 +135,11 @@ export function LiquidBackground() {
     const weak =
       (navigator.hardwareConcurrency ?? 8) <= 2 ||
       ((navigator as unknown as { deviceMemory?: number }).deviceMemory ?? 8) <= 2;
-    let level = weak ? 2 : 0;
-    let stopped = false;
-    let raf = 0;
-    let last = 0;
-    let t0 = performance.now();
-    // Frame spacing while measuring; healthy frames arrive close to the target interval.
-    let samples: number[] = [];
-    let measuring = true;
+    const q = { scale: weak ? 0.26 : 0.5 };
 
-    const resize = () => {
-      const q = LEVELS[level]!;
+    // One still frame, no animation loop: a moving background makes the browser re-blur every
+    // glass card on every frame, which made scrolling, typing and page changes lag.
+    const draw = () => {
       const w = Math.max(160, Math.round(window.innerWidth * q.scale));
       const h = Math.max(120, Math.round(window.innerHeight * q.scale));
       if (canvas.width !== w || canvas.height !== h) {
@@ -161,76 +147,21 @@ export function LiquidBackground() {
         canvas.height = h;
         gl.viewport(0, 0, w, h);
       }
-    };
-
-    const draw = (now: number) => {
-      resize();
       gl.uniform2f(uRes, canvas.width, canvas.height);
-      gl.uniform1f(uT, (now - t0) / 1000);
+      gl.uniform1f(uT, 9); // a moment that already looks composed
       gl.drawArrays(gl.TRIANGLES, 0, 3);
     };
-
-    const freeze = () => {
-      stopped = true;
-      root.classList.add("lite");
-      draw(performance.now());
-    };
-
-    const frame = (now: number) => {
-      raf = requestAnimationFrame(frame);
-      const q = LEVELS[level]!;
-      const dt = now - last;
-      if (dt < 1000 / q.fps - 2) return;
-      draw(now);
-      const hadLast = last > 0;
-      last = now;
-      if (!measuring || !hadLast) return;
-      samples.push(dt);
-      if (samples.length < 45) return;
-      const avg = samples.reduce((x, y) => x + y, 0) / samples.length;
-      samples = [];
-      if (avg <= (1000 / q.fps) * 1.45) {
-        measuring = false; // keeping up: stop measuring
-      } else if (level < LEVELS.length - 1) {
-        level++; // struggling: draw smaller and less often, then measure again
-      } else {
-        cancelAnimationFrame(raf);
-        freeze(); // still struggling at the lowest setting: hold a still frame
-      }
-    };
-
-    const start = () => {
-      if (stopped || raf) return;
-      last = 0;
-      raf = requestAnimationFrame(frame);
-    };
-    const pause = () => {
-      cancelAnimationFrame(raf);
-      raf = 0;
-    };
-    const onVisibility = () => (document.hidden ? pause() : start());
-    const onResize = () => draw(performance.now());
     const onLost = (e: Event) => {
       e.preventDefault();
-      pause();
       root.classList.add("liquid-static");
     };
 
-    document.addEventListener("visibilitychange", onVisibility);
-    window.addEventListener("resize", onResize);
+    window.addEventListener("resize", draw);
     canvas.addEventListener("webglcontextlost", onLost);
-    t0 = performance.now() - 9000; // start mid-flow so the first frame already looks composed
-    draw(performance.now()); // first frame right away, before the animation loop starts
-    if (reduced) {
-      root.classList.add("lite");
-    } else {
-      if (weak) root.classList.add("lite");
-      start();
-    }
+    draw();
+    if (reduced || weak) root.classList.add("lite");
     return () => {
-      pause();
-      document.removeEventListener("visibilitychange", onVisibility);
-      window.removeEventListener("resize", onResize);
+      window.removeEventListener("resize", draw);
       canvas.removeEventListener("webglcontextlost", onLost);
     };
   }, []);

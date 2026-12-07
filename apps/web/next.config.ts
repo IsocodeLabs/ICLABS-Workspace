@@ -17,7 +17,12 @@ const config: NextConfig = {
   poweredByHeader: false,
   compress: true,
   // Import only the icons/components actually used instead of whole libraries.
-  experimental: { optimizePackageImports: ["lucide-react", "@xyflow/react"] },
+  experimental: {
+    optimizePackageImports: ["lucide-react", "@xyflow/react"],
+    // Fully prefetched pages (the team sidebar) are reused for 30 s instead of the default 5 min;
+    // any server action that revalidates clears them, so your own edits always show.
+    staleTimes: { static: 30 },
+  },
   // What next-intl's plugin does, set directly: its plugin loads a native SWC binary that
   // fails on locked-down Windows machines and isn't needed for this alias.
   turbopack: { resolveAlias: { "next-intl/config": "./src/i18n/request.ts" } },

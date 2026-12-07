@@ -1,3 +1,4 @@
+import { cache } from "react";
 import { and, eq, applications, reviewAssignments, teamMembers, type Db } from "@iclabs/db";
 import { can, type Actor } from "@iclabs/core";
 import { env } from "./env";
@@ -7,25 +8,27 @@ import { listTracks } from "./reviews/decisions";
 
 type TeamActor = Actor & { kind: "team" };
 
-/** Small numbers for the sidebar badges. Cheap enough to run on every page. */
-export async function navCounts(db: Db, actor: TeamActor) {
-  const mine = await db
-    .select({ id: reviewAssignments.id })
-    .from(reviewAssignments)
-    .innerJoin(teamMembers, eq(teamMembers.id, reviewAssignments.reviewerId))
-    .where(and(eq(teamMembers.userId, actor.userId), eq(reviewAssignments.status, "assigned")));
-  let decisions = 0;
-  if (actor.role === "admin" || actor.role === "hiring_manager") {
-    const rows = await db
-      .select({ roleId: applications.roleId, workflowId: applications.workflowId })
-      .from(applications)
-      .where(eq(applications.status, "needs_decision"));
-    decisions = rows.filter((r) =>
-      can(actor, "read", { type: "workflow", roleId: r.roleId, workflowId: r.workflowId }),
-    ).length;
-  }
+/** Small numbers for the sidebar badges. Cheap enough to run on every page; once per request. */
+export const navCounts = cache(async (db: Db, actor: TeamActor) => {
+  const manages = actor.role === "admin" || actor.role === "hiring_manager";
+  const [mine, rows] = await Promise.all([
+    db
+      .select({ id: reviewAssignments.id })
+      .from(reviewAssignments)
+      .innerJoin(teamMembers, eq(teamMembers.id, reviewAssignments.reviewerId))
+      .where(and(eq(teamMembers.userId, actor.userId), eq(reviewAssignments.status, "assigned"))),
+    manages
+      ? db
+          .select({ roleId: applications.roleId, workflowId: applications.workflowId })
+          .from(applications)
+          .where(eq(applications.status, "needs_decision"))
+      : Promise.resolve([]),
+  ]);
+  const decisions = rows.filter((r) =>
+    can(actor, "read", { type: "workflow", roleId: r.roleId, workflowId: r.workflowId }),
+  ).length;
   return { reviews: mine.length, decisions };
-}
+});
 
 export type AttentionItem = { href: string; title: string; detail: string; count: number };
 export type SetupStep = { label: string; href: string; done: boolean; hint: string };

@@ -63,12 +63,18 @@ export function TeamNav({
             <ul className="space-y-0.5">
               {items.map(({ href, label, icon, badge }) => {
                 const Icon = ICONS[icon];
-                const active = href === "/team" ? pathname === href : pathname.startsWith(href);
+                // Longest match wins, so /team/interviews/scorecards doesn't also light up Interviews.
+                const active =
+                  href === "/team"
+                    ? pathname === href
+                    : pathname.startsWith(href) &&
+                      !items.some((o) => o.href.length > href.length && pathname.startsWith(o.href));
                 const n = badge ? counts[badge] : 0;
                 return (
                   <li key={href}>
                     <Link
                       href={href}
+                      prefetch // whole page fetched in the background, so the click opens instantly
                       aria-current={active ? "page" : undefined}
                       className={`flex items-center gap-3 rounded-xl px-3 py-2 text-[0.95rem] font-medium transition ${
                         active

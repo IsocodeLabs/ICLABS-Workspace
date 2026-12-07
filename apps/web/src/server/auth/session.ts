@@ -1,4 +1,5 @@
 import "server-only";
+import { cache } from "react";
 import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 import type { Actor, TeamRole } from "@iclabs/core";
@@ -8,11 +9,12 @@ import { loadActor } from "./actor";
 import { auth } from "./index";
 import { redirectIfMaintenance } from "../maintenance";
 
-export async function getSession() {
+/** Once per request: the layout and the page both ask, but the database is hit once. */
+export const getSession = cache(async () => {
   // Read request headers first: it marks the page dynamic before any secret is needed.
   const requestHeaders = await headers();
   return auth().api.getSession({ headers: requestHeaders });
-}
+});
 
 type Session = NonNullable<Awaited<ReturnType<typeof getSession>>>;
 
@@ -40,14 +42,20 @@ export async function requireCandidate(
   return { session, actor };
 }
 
-export async function requireTeam(
-  roles?: TeamRole[],
-): Promise<{ session: Session; actor: Extract<Actor, { kind: "team" }> }> {
+/** Once per request, so the team layout and page share one session + actor lookup. */
+const teamContext = cache(async () => {
   const session = await getSession();
   if (!session) redirect("/team/login");
   if (session.user.kind !== "team") redirect("/dashboard");
   const actor = await loadActor(db(), session.user.id);
   if (actor?.kind !== "team" || !actor.active) redirect("/team/login?error=not_allowed");
-  if (roles && !roles.includes(actor.role)) redirect("/team?error=forbidden");
   return { session, actor };
+});
+
+export async function requireTeam(
+  roles?: TeamRole[],
+): Promise<{ session: Session; actor: Extract<Actor, { kind: "team" }> }> {
+  const ctx = await teamContext();
+  if (roles && !roles.includes(ctx.actor.role)) redirect("/team?error=forbidden");
+  return ctx;
 }
