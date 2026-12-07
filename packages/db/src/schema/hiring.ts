@@ -154,6 +154,8 @@ export const applications = pgTable(
     invitedBy: text("invited_by").references(() => users.id),
     invitedAt: timestamp("invited_at", { withTimezone: true }).notNull().defaultNow(),
     testMode: boolean("test_mode").notNull().default(false),
+    /** Set when the team puts this person in the interview round; lists them on the scorecards page. */
+    interviewRoundAt: timestamp("interview_round_at", { withTimezone: true }),
     ...timestamps,
   },
   (t) => [

@@ -12,6 +12,7 @@ import { sql } from "drizzle-orm";
 import { id, timestamps } from "./_shared";
 import { users } from "./auth";
 import { applications } from "./hiring";
+import { recommendation } from "./reviews";
 import { stageProgress } from "./stages";
 
 export const interviewStatus = pgEnum("interview_status", [
@@ -57,6 +58,25 @@ export const interviews = pgTable(
       .on(t.stageProgressId)
       .where(sql`status = 'scheduled'`),
   ],
+);
+
+/** One interviewer's scores (1-10 per parameter) and notes for one candidate. Editable. */
+export const interviewScorecards = pgTable(
+  "interview_scorecards",
+  {
+    id: id(),
+    applicationId: text("application_id")
+      .notNull()
+      .references(() => applications.id, { onDelete: "cascade" }),
+    reviewerUserId: text("reviewer_user_id")
+      .notNull()
+      .references(() => users.id),
+    scores: jsonb("scores").$type<Record<string, number>>().notNull(),
+    recommendation: recommendation("recommendation").notNull(),
+    notes: text("notes"),
+    ...timestamps,
+  },
+  (t) => [uniqueIndex("interview_scorecards_one_per_reviewer").on(t.applicationId, t.reviewerUserId)],
 );
 
 // ─── Admin MCP server: OAuth 2.1 clients and tokens ──────────────────────────

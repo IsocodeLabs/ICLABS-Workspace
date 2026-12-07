@@ -41,6 +41,12 @@ export const NAV_GROUPS: { label: string | null; items: Item[] }[] = [
         badge: "decisions",
       },
       { href: "/team/interviews", label: "Interviews", icon: "CalendarClock" },
+      {
+        href: "/team/interviews/scorecards",
+        label: "Interview scorecards",
+        icon: "ClipboardCheck",
+        roles: ["admin", "hiring_manager"],
+      },
     ],
   },
   {
