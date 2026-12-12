@@ -57,6 +57,12 @@ export function averageScore(scores: Record<string, number>): number | null {
   return v.length ? Math.round((v.reduce((a, b) => a + b, 0) / v.length) * 10) / 10 : null;
 }
 
+/** Card colour: green only when every reviewer said yes, dark only when all said strong yes. */
+export function verdict(recs: Recommendation[]): "strong_yes" | "yes" | null {
+  if (!recs.length || !recs.every((r) => r === "yes" || r === "strong_yes")) return null;
+  return recs.every((r) => r === "strong_yes") ? "strong_yes" : "yes";
+}
+
 /** Every criterion scored with a whole number from 1 to 10, and nothing else. */
 export function checkScores(criteria: Criterion[], scores: Record<string, number>): string | null {
   const ids = new Set(criteria.map((c) => c.id));

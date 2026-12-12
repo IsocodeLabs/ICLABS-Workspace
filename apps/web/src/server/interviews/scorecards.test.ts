@@ -12,7 +12,7 @@ import {
 } from "@iclabs/db";
 import { createTestDb } from "@iclabs/db/testing";
 import { teamActor } from "../../test/fixtures";
-import { SCORECARD_CRITERIA, checkScores, saveScorecard, scorecardBoard } from "./scorecards";
+import { SCORECARD_CRITERIA, checkScores, saveScorecard, scorecardBoard, verdict } from "./scorecards";
 
 let db: Db;
 let close: () => Promise<void>;
@@ -52,6 +52,13 @@ describe("interview scorecards", () => {
     expect(checkScores(c, { ...sde(7), problem_solving: 11 })).toMatch(/1 to 10/);
     expect(checkScores(c, { problem_solving: 5 })).toMatch(/Score/);
     expect(checkScores(c, { ...sde(7), extra: 3 })).toMatch(/Unknown/);
+  });
+
+  it("colours a candidate green only when every reviewer agrees", () => {
+    expect(verdict([])).toBeNull();
+    expect(verdict(["strong_yes"])).toBe("strong_yes");
+    expect(verdict(["strong_yes", "yes"])).toBe("yes");
+    expect(verdict(["strong_yes", "no"])).toBeNull();
   });
 
   it("refuses candidates not in the interview round", async () => {

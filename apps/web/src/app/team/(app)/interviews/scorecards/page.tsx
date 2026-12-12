@@ -1,10 +1,16 @@
 import { Card, EmptyState, Page, PageHeader } from "@/components/admin";
 import { db } from "@/server/db";
 import { requireTeam } from "@/server/auth/session";
-import { scorecardBoard } from "@/server/interviews/scorecards";
+import { scorecardBoard, verdict } from "@/server/interviews/scorecards";
 import { ScorecardForm } from "./scorecard-form";
 
 const REC_LABEL = { strong_yes: "Strong yes", yes: "Yes", no: "No", strong_no: "Strong no" } as const;
+
+const TINT = {
+  strong_yes: { card: "relative bg-green-800! text-white", muted: "text-white/80", score: "text-white" },
+  yes: { card: "relative bg-green-100!", muted: "text-muted", score: "" },
+  none: { card: "relative", muted: "text-muted", score: "" },
+};
 
 export default async function ScorecardsPage() {
   const { actor } = await requireTeam(["admin", "hiring_manager"]);
@@ -29,25 +35,39 @@ export default async function ScorecardsPage() {
               .map((p) => {
                 const mine = p.cards.find((c) => c.isMine) ?? null;
                 const others = p.cards.filter((c) => !c.isMine);
+                const tint = TINT[verdict(p.cards.map((c) => c.recommendation)) ?? "none"];
                 return (
-                  <Card key={p.applicationId}>
+                  <Card key={p.applicationId} className={tint.card}>
+                    <div className="absolute right-2 top-2 flex gap-1">
+                      {p.cards.map((c) => (
+                        <span
+                          key={c.reviewerUserId}
+                          role="img"
+                          aria-label={`Scored by ${c.reviewer}: ${REC_LABEL[c.recommendation]}`}
+                          title={`${c.reviewer}: ${REC_LABEL[c.recommendation]}`}
+                          className="grid size-6 place-items-center rounded-full bg-neutral-900 text-xs font-bold text-white"
+                        >
+                          {c.reviewer.trim().charAt(0).toUpperCase()}
+                        </span>
+                      ))}
+                    </div>
                     <details>
-                      <summary className="flex cursor-pointer flex-wrap items-center justify-between gap-2">
+                      <summary className="flex cursor-pointer flex-wrap items-center justify-between gap-2 pr-10">
                         <span>
                           <span className="font-semibold">{p.name}</span>{" "}
-                          <span className="text-sm text-muted">{p.email}</span>
+                          <span className={`text-sm ${tint.muted}`}>{p.email}</span>
                         </span>
-                        <span className="text-sm text-muted">
+                        <span className={`text-sm ${tint.muted}`}>
                           {p.cards.length} scorecard{p.cards.length === 1 ? "" : "s"}
                           {p.average !== null && (
                             <>
                               {" · "}
-                              <span className="font-display text-lg font-bold text-fg tabular-nums">{p.average}</span>/10
+                              <span className={`font-display text-lg font-bold tabular-nums ${tint.score}`}>{p.average}</span>/10
                             </>
                           )}
                         </span>
                       </summary>
-                      <div className="mt-4 space-y-6">
+                      <div className="mt-4 space-y-6 rounded-xl bg-surface p-4 text-text">
                         {others.map((c) => (
                           <div key={c.reviewerUserId} className="rounded-xl border border-border p-3 text-sm">
                             <p className="font-semibold">

@@ -11,8 +11,8 @@ import { saveScorecardAction } from "./actions";
 type Rec = "strong_yes" | "yes" | "no" | "strong_no";
 
 const RECS: { id: Rec; label: string; tone: string }[] = [
-  { id: "strong_yes", label: "Strong yes", tone: "bg-success-bg text-success-fg" },
-  { id: "yes", label: "Yes", tone: "bg-success-bg text-success-fg" },
+  { id: "strong_yes", label: "Strong yes", tone: "bg-green-800 text-white" },
+  { id: "yes", label: "Yes", tone: "bg-green-100 text-green-900" },
   { id: "no", label: "No", tone: "bg-danger-bg text-danger-fg" },
   { id: "strong_no", label: "Strong no", tone: "bg-danger-bg text-danger-fg" },
 ];
