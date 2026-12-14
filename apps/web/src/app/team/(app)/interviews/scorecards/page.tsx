@@ -9,6 +9,8 @@ const REC_LABEL = { strong_yes: "Strong yes", yes: "Yes", no: "No", strong_no: "
 const TINT = {
   strong_yes: { card: "relative bg-green-800! text-white", muted: "text-white/80", score: "text-white" },
   yes: { card: "relative bg-green-100!", muted: "text-muted", score: "" },
+  no: { card: "relative bg-red-100!", muted: "text-muted", score: "" },
+  strong_no: { card: "relative bg-red-800! text-white", muted: "text-white/80", score: "text-white" },
   none: { card: "relative", muted: "text-muted", score: "" },
 };
 

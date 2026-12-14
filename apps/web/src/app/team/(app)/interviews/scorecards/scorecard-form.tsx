@@ -13,8 +13,8 @@ type Rec = "strong_yes" | "yes" | "no" | "strong_no";
 const RECS: { id: Rec; label: string; tone: string }[] = [
   { id: "strong_yes", label: "Strong yes", tone: "bg-green-800 text-white" },
   { id: "yes", label: "Yes", tone: "bg-green-100 text-green-900" },
-  { id: "no", label: "No", tone: "bg-danger-bg text-danger-fg" },
-  { id: "strong_no", label: "Strong no", tone: "bg-danger-bg text-danger-fg" },
+  { id: "no", label: "No", tone: "bg-red-100 text-red-900" },
+  { id: "strong_no", label: "Strong no", tone: "bg-red-800 text-white" },
 ];
 const TEN = Array.from({ length: 10 }, (_, i) => i + 1);
 

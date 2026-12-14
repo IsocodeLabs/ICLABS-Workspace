@@ -54,11 +54,14 @@ describe("interview scorecards", () => {
     expect(checkScores(c, { ...sde(7), extra: 3 })).toMatch(/Unknown/);
   });
 
-  it("colours a candidate green only when every reviewer agrees", () => {
+  it("colours a candidate green or red only when every reviewer agrees", () => {
     expect(verdict([])).toBeNull();
     expect(verdict(["strong_yes"])).toBe("strong_yes");
     expect(verdict(["strong_yes", "yes"])).toBe("yes");
     expect(verdict(["strong_yes", "no"])).toBeNull();
+    expect(verdict(["no"])).toBe("no");
+    expect(verdict(["strong_no"])).toBe("strong_no");
+    expect(verdict(["strong_no", "no"])).toBe("no");
   });
 
   it("refuses candidates not in the interview round", async () => {
